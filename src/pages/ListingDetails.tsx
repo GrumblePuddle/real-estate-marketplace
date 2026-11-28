@@ -1,18 +1,95 @@
 import Navbar from "../components/Navbar";
-import { listings } from "../data/listings";
+
 import { Link, useParams } from "react-router";
+import type { Listing } from "./Listings";
+import { useEffect, useState } from "react";
+import { doc, getDoc } from "firebase/firestore";
+import { db } from "../firebase";
 
 const ListingDetails = () => {
+  const [listing, setListing] = useState<Listing | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const { id } = useParams<{ id: string }>();
-  // TODO: Hämta bostadens ID från URL:en
-  // TODO: Hitta rätt bostad i listings-arrayen
 
-  const data = listings.find((listing) => listing.id === id);
+  useEffect(() => {
+    let cancelled = false;
+
+    const fetchListingFromFirestore = async () => {
+      setIsLoading(true);
+      setErrorMessage("");
+      setListing(null);
+
+      if (!id) {
+        setErrorMessage("Ogiltigt annons-ID.");
+        setIsLoading(false);
+        return;
+      }
+
+      try {
+        const docRef = doc(db, "listings", id);
+        const docSnap = await getDoc(docRef);
+
+        if (cancelled) return;
+
+        if (docSnap.exists()) {
+          const listingData = {
+            ...docSnap.data(),
+            id: docSnap.id,
+          } as Listing;
+
+          setListing(listingData);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          console.error(error);
+          setErrorMessage(
+            "Ett fel uppstod vid hämtning av bostadsinformation.",
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    fetchListingFromFirestore();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
+
+  if (isLoading) {
+    return (
+      <>
+        <Navbar />
+        <main className="mx-auto max-w-5xl px-6 py-12">
+          <p className="text-gray-500">Laddar bostad...</p>
+        </main>
+      </>
+    );
+  }
+
+  if (errorMessage) {
+    return (
+      <>
+        <Navbar />
+        <main className="flex min-h-[75vh] flex-col items-center justify-center">
+          <p className="text-red-500">{errorMessage}</p>
+          <Link to="/listings" className="mt-4 underline">
+            Tillbaka till annonser
+          </Link>
+        </main>
+      </>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-white">
       <Navbar />
-      {data ? (
+      {listing ? (
         <main className="mx-auto max-w-6xl px-6 py-10">
           {/* Tillbaka till annonser */}
           <a
@@ -25,7 +102,7 @@ const ListingDetails = () => {
           {/* Bild */}
           <div className="mb-10 overflow-hidden rounded-2xl bg-gray-100">
             <img
-              src={data?.image || "https://placehold.co/1200x650"}
+              src={listing?.image || "https://placehold.co/1200x650"}
               alt="Bostad"
               className="h-64 w-full object-cover sm:h-96 lg:h-[480px]"
             />
@@ -35,29 +112,29 @@ const ListingDetails = () => {
           <div className="grid gap-12 lg:grid-cols-[1fr_320px]">
             <section>
               <p className="mb-2 text-sm font-medium text-gray-500">
-                {data?.city}
+                {listing?.city}
               </p>
 
               <h1 className="mb-6 text-3xl font-bold tracking-tight sm:text-4xl">
-                {data?.title}
+                {listing?.title}
               </h1>
 
               {/* Fakta */}
               <div className="mb-10 flex flex-wrap gap-8 border-y border-gray-200 py-6">
                 <div>
                   <p className="mb-1 text-sm text-gray-500">Boarea</p>
-                  <p className="text-lg font-semibold">{data?.area} m²</p>
+                  <p className="text-lg font-semibold">{listing?.area} m²</p>
                 </div>
 
                 <div>
                   <p className="mb-1 text-sm text-gray-500">Rum</p>
-                  <p className="text-lg font-semibold">{data?.rooms} rum</p>
+                  <p className="text-lg font-semibold">{listing?.rooms} rum</p>
                 </div>
 
                 <div>
                   <p className="mb-1 text-sm text-gray-500">Pris</p>
                   <p className="text-lg font-semibold">
-                    {data?.price?.toLocaleString()} kr
+                    {listing?.price?.toLocaleString()} kr
                   </p>
                 </div>
               </div>
@@ -67,9 +144,7 @@ const ListingDetails = () => {
                 <h2 className="mb-4 text-2xl font-semibold">Om bostaden</h2>
 
                 <p className="leading-8 text-gray-600">
-                  Välkommen till denna fantastiska bostad med genomtänkt
-                  planlösning och generösa sociala ytor. Här bor du bekvämt med
-                  närhet till både natur och stadens bekvämligheter.
+                  {listing?.description || "Ingen beskrivning tillgänglig."}
                 </p>
               </div>
             </section>
@@ -80,7 +155,7 @@ const ListingDetails = () => {
                 <p className="mb-1 text-sm text-gray-500">Utgångspris</p>
 
                 <p className="mb-6 text-3xl font-bold">
-                  {data?.price?.toLocaleString()} kr
+                  {listing?.price?.toLocaleString()} kr
                 </p>
 
                 <button
