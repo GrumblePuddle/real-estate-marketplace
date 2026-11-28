@@ -3,7 +3,7 @@ import Navbar from "../components/Navbar";
 import ListingCard from "../components/ListingCard";
 
 import { useState, type SubmitEvent, useEffect } from "react";
-import { useAuth } from "../context/AuthContext";
+
 import { db } from "../firebase";
 import { collection, getDocs } from "firebase/firestore";
 import type { Timestamp } from "firebase/firestore";

@@ -77,6 +77,13 @@ const AccountDropdown = () => {
             Skapa annons
           </Link>
 
+          <Link
+            to="/my-listings"
+            className="block px-3 py-2 text-sm text-gray-700 transition hover:bg-gray-100"
+          >
+            Mina annonser
+          </Link>
+
           <button
             type="button"
             onClick={handleLogout}

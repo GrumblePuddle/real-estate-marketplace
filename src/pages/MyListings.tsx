@@ -1,8 +1,68 @@
 import { Link } from "react-router";
 import Navbar from "../components/Navbar";
 import ListingCard from "../components/ListingCard";
+import { useEffect, useState } from "react";
+import type { Listing } from "./Listings";
+import { useAuth } from "../context/AuthContext";
+import { collection, getDocs, query, where } from "firebase/firestore";
+import { db } from "../firebase";
 
 const MyListings = () => {
+  const [myListings, setMyListings] = useState<Listing[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState("");
+  const { user, loading: authLoading } = useAuth();
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const fetchMyListings = async () => {
+      if (authLoading) return;
+
+      setIsLoading(true);
+      setErrorMessage("");
+      setMyListings([]);
+
+      if (!user) {
+        setIsLoading(false);
+        return;
+      }
+
+      try {
+        const listingsQuery = query(
+          collection(db, "listings"),
+          where("ownerId", "==", user.uid),
+        );
+
+        const querySnapshot = await getDocs(listingsQuery);
+
+        if (cancelled) return;
+
+        const listingsData = querySnapshot.docs.map((doc) => ({
+          id: doc.id,
+          ...doc.data(),
+        })) as Listing[];
+
+        setMyListings(listingsData);
+      } catch (error) {
+        if (!cancelled) {
+          console.error(error);
+          setErrorMessage("Kunde inte hämta dina annonser.");
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    fetchMyListings();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.uid, authLoading]);
+
   return (
     <div className="min-h-screen bg-gray-50">
       <Navbar />
@@ -24,9 +84,23 @@ const MyListings = () => {
           </Link>
         </div>
 
-        {/* Här ska dina annonser visas */}
-
-        {/* Här ska loading, error och tom lista hanteras */}
+        {isLoading || authLoading ? (
+          <p>Laddar annonser...</p>
+        ) : errorMessage ? (
+          <p className="text-red-500">{errorMessage}</p>
+        ) : !user ? (
+          <p className="text-gray-500">
+            Du måste vara inloggad för att se dina annonser.
+          </p>
+        ) : myListings.length === 0 ? (
+          <p className="text-gray-500">Du har inga publicerade annonser.</p>
+        ) : (
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {myListings.map((listing) => (
+              <ListingCard key={listing.id} listing={listing} />
+            ))}
+          </div>
+        )}
       </main>
     </div>
   );
