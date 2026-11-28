@@ -1,31 +1,70 @@
 import { useSearchParams } from "react-router";
 import Navbar from "../components/Navbar";
 import ListingCard from "../components/ListingCard";
-import { listings } from "../data/listings";
-import type { SubmitEvent } from "react";
+
+import { useState, type SubmitEvent, useEffect } from "react";
+import { useAuth } from "../context/AuthContext";
+import { db } from "../firebase";
+import { collection, getDocs } from "firebase/firestore";
+import type { Timestamp } from "firebase/firestore";
+
+export type Listing = {
+  id: string;
+  title: string;
+  city: string;
+  price: number;
+  rooms: number;
+  area: number;
+  description: string;
+  ownerId: string;
+  createdAt: Timestamp;
+  image?: string;
+};
 
 const Listings = () => {
   const [searchParams, setSearchParams] = useSearchParams();
+  const [firestoreListings, setFirestoreListings] = useState<Listing[]>([]);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
   const city = searchParams.get("ort") || "";
 
   const price = searchParams.get("pris") || "";
 
-  const filteredListings = listings
+  const filteredListings = firestoreListings
     .filter((listing) =>
       listing.city.toLowerCase().includes(city.toLowerCase()),
     )
     .filter((listing) => (price ? listing.price <= Number(price) : true));
 
-  console.log("Filtered Listings:", filteredListings);
+  useEffect(() => {
+    const fetchListingsFromFirestore = async () => {
+      try {
+        const querySnapshot = await getDocs(collection(db, "listings"));
+        const listingsData = querySnapshot.docs.map((doc) => ({
+          id: doc.id,
+          ...doc.data(),
+        })) as Listing[];
+        setFirestoreListings(listingsData);
+        setIsLoading(false);
+      } catch (error) {
+        setErrorMessage("Ett fel uppstod när bostäderna skulle hämtas.");
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    fetchListingsFromFirestore();
+    // Här kan du lägga till logik för att hämta data från Firestore och uppdatera state
+    // Exempel:
+    // fetchListingsFromFirestore().then((data) => setFirestoreListings(data));
+  }, []);
 
-  const handleSearch = (e: SubmitEvent<HTMLFormElement>) => {
+  const handleSearch = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     const formData = new FormData(e.currentTarget);
     const search = String(formData.get("ort") || "").trim();
     const maxPrice = String(formData.get("pris") || "").trim();
-    console.log("Search:", search, "Max Price:", maxPrice);
 
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
@@ -84,14 +123,18 @@ const Listings = () => {
           {filteredListings.length} bostäder
         </p>
 
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredListings.map((listing) => (
-            <ListingCard key={listing.id} listing={listing} />
-          ))}
-        </div>
-
-        {filteredListings.length === 0 && (
-          <p className="text-gray-500">Inga bostäder hittades i {city}.</p>
+        {isLoading ? (
+          <p className="text-gray-500">Laddar bostäder...</p>
+        ) : filteredListings.length === 0 ? (
+          <p className="text-gray-500">
+            {errorMessage || "Inga bostäder matchar din sökning."}
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {filteredListings.map((listing) => (
+              <ListingCard key={listing.id} listing={listing} />
+            ))}
+          </div>
         )}
       </main>
     </div>
