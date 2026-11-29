@@ -4,7 +4,14 @@ import ListingCard from "../components/ListingCard";
 import { useEffect, useState } from "react";
 import type { Listing } from "./Listings";
 import { useAuth } from "../context/AuthContext";
-import { collection, getDocs, query, where } from "firebase/firestore";
+import {
+  collection,
+  getDocs,
+  query,
+  where,
+  doc,
+  deleteDoc,
+} from "firebase/firestore";
 import { db } from "../firebase";
 
 const MyListings = () => {
@@ -63,6 +70,29 @@ const MyListings = () => {
     };
   }, [user?.uid, authLoading]);
 
+  const handleDelete = async (listingId: string) => {
+    if (!user) return;
+
+    const confirmed = window.confirm(
+      "Är du säker på att du vill radera annonsen?",
+    );
+
+    if (!confirmed) return;
+
+    setErrorMessage("");
+
+    try {
+      await deleteDoc(doc(db, "listings", listingId));
+
+      setMyListings((prevListings) =>
+        prevListings.filter((listing) => listing.id !== listingId),
+      );
+    } catch (error) {
+      console.error("Error deleting listing:", error);
+      setErrorMessage("Kunde inte radera annonsen.");
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gray-50">
       <Navbar />
@@ -97,7 +127,17 @@ const MyListings = () => {
         ) : (
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {myListings.map((listing) => (
-              <ListingCard key={listing.id} listing={listing} />
+              <div className="relative">
+                <ListingCard listing={listing} />
+
+                <button
+                  type="button"
+                  onClick={() => handleDelete(listing.id)}
+                  className="mt-3 rounded-lg border border-red-200 px-4 py-2 text-sm font-medium text-red-600 transition hover:bg-red-50"
+                >
+                  Radera annons
+                </button>
+              </div>
             ))}
           </div>
         )}
