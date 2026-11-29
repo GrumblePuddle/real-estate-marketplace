@@ -2,14 +2,118 @@ import React from "react";
 import Navbar from "../components/Navbar";
 import { Link } from "react-router";
 import { ImagePlus } from "lucide-react";
-import { useAuth } from "../context/AuthContext";
 import { useParams } from "react-router";
+import type { Listing } from "./Listings";
+import { useEffect } from "react";
+import { db } from "../firebase";
+import { doc, getDoc, updateDoc } from "firebase/firestore";
+import { useState } from "react";
+import { useNavigate } from "react-router";
+import { useAuth } from "../context/AuthContext";
 
 const EditListing = () => {
   const { id } = useParams<{ id: string }>();
-  const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
-  const [isLoading, setIsLoading] = React.useState(false);
-  const { user } = useAuth();
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [formData, setFormData] = useState<Listing | null>(null);
+  const navigate = useNavigate();
+  const { user, loading: authLoading } = useAuth();
+  useEffect(() => {
+    if (!id) {
+      setErrorMessage("Ogiltigt annons-ID.");
+      return;
+    }
+    const fetchListing = async () => {
+      try {
+        const docRef = doc(db, "listings", id);
+        const docSnap = await getDoc(docRef);
+        if (docSnap.exists()) {
+          const listingData = {
+            id: docSnap.id,
+            ...docSnap.data(),
+          } as Listing;
+
+          if (listingData.ownerId !== user?.uid) {
+            setErrorMessage("Du har inte behörighet att redigera annonsen.");
+            return;
+          }
+
+          setFormData(listingData);
+        } else {
+          setErrorMessage("Annonsen kunde inte hittas.");
+        }
+      } catch (error) {
+        console.error("Error fetching listing:", error);
+        setErrorMessage("Det gick inte att hämta annonsinformationen.");
+      }
+    };
+    fetchListing();
+  }, [id]);
+
+  const updateForm = async (e: React.SubmitEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setIsSaving(true);
+    setErrorMessage(null);
+    const data = new FormData(e.currentTarget);
+    const title = String(data.get("title") || "");
+    const city = String(data.get("ort") || "");
+    const price = Number(data.get("price"));
+    const rooms = Number(data.get("rooms"));
+    const area = Number(data.get("area"));
+    const description = String(data.get("description") || "");
+    if (price <= 0 || rooms <= 0 || area <= 0) {
+      setErrorMessage("Ange giltiga värden för bostaden.");
+      return;
+    }
+    if (!id) {
+      setErrorMessage("Ogiltigt annons-ID.");
+      setIsSaving(false);
+      return;
+    }
+    try {
+      if (
+        !title.trim() ||
+        !city.trim() ||
+        !Number.isFinite(price) ||
+        !Number.isFinite(rooms) ||
+        !Number.isFinite(area) ||
+        price <= 0 ||
+        rooms <= 0 ||
+        area <= 0
+      ) {
+        setErrorMessage("Kontrollera att alla fält innehåller giltiga värden.");
+        return;
+      }
+      if (!formData) {
+        setErrorMessage("Annonsinformationen har inte laddats.");
+        return;
+      }
+      const docRef = doc(db, "listings", id);
+      await updateDoc(docRef, {
+        title,
+        city,
+        price,
+        rooms,
+        area,
+        description,
+      });
+      navigate(`/listings/${id}`);
+    } catch (error) {
+      console.error("Error updating listing:", error);
+      setErrorMessage("Det gick inte att uppdatera annonsinformationen.");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  if (isLoading) {
+    return <p>Laddar annons...</p>;
+  }
+
+  if (!formData) {
+    return <p>Annonsen kunde inte hittas.</p>;
+  }
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -27,7 +131,7 @@ const EditListing = () => {
 
         <form
           className="space-y-8 rounded-2xl border border-gray-200 bg-white p-8 shadow-sm"
-          onSubmit={submitForm}
+          onSubmit={updateForm}
         >
           <section className="space-y-5">
             <h2 className="text-lg font-semibold">Bostadsinformation</h2>
@@ -37,6 +141,7 @@ const EditListing = () => {
                 Titel
               </label>
               <input
+                defaultValue={formData?.title || ""}
                 id="title"
                 name="title"
                 type="text"
@@ -55,6 +160,7 @@ const EditListing = () => {
                   Ort
                 </label>
                 <input
+                  defaultValue={formData?.city || ""}
                   id="city"
                   name="city"
                   type="text"
@@ -72,6 +178,7 @@ const EditListing = () => {
                   Pris (kr)
                 </label>
                 <input
+                  defaultValue={formData?.price || ""}
                   id="price"
                   name="price"
                   type="number"
@@ -90,6 +197,7 @@ const EditListing = () => {
                   Antal rum
                 </label>
                 <input
+                  defaultValue={formData?.rooms || ""}
                   id="rooms"
                   name="rooms"
                   type="number"
@@ -109,6 +217,7 @@ const EditListing = () => {
                   Boyta (m²)
                 </label>
                 <input
+                  defaultValue={formData?.area || ""}
                   id="area"
                   name="area"
                   type="number"
@@ -128,6 +237,7 @@ const EditListing = () => {
                 Beskrivning
               </label>
               <textarea
+                defaultValue={formData?.description || ""}
                 id="description"
                 name="description"
                 rows={5}
