@@ -7,6 +7,7 @@ import Register from "./pages/Register";
 import CreateListing from "./pages/CreateListing"; /*
 import Profile from "./pages/Profile"; */
 import MyListings from "./pages/MyListings";
+import EditListing from "./pages/EditListing";
 
 function App() {
   return (
@@ -19,6 +20,7 @@ function App() {
         <Route path="/register" element={<Register />} />
         <Route path="/create-listing" element={<CreateListing />} />
         <Route path="/my-listings" element={<MyListings />} />
+        <Route path="/listings/:id/edit" element={<EditListing />} />
         {/*
         <Route path="/profile" element={<Profile />} /> */}
       </Routes>
