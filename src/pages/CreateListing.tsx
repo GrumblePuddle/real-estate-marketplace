@@ -1,14 +1,16 @@
 import { Link, useNavigate } from "react-router";
-import { ImagePlus } from "lucide-react";
 import Navbar from "../components/Navbar";
 import { addDoc, collection, serverTimestamp } from "firebase/firestore";
 import { db } from "../firebase";
 import { useAuth } from "../context/AuthContext";
 import { useState } from "react";
 
+import ListingImageUploader from "../components/ListingImageUploader";
+
 const CreateListing = () => {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [images, setImages] = useState<File[]>([]);
   // TODO: Hantera formuläret
   // TODO: Kontrollera att användaren är inloggad
   // TODO: Spara annonsen i Firestore
@@ -193,26 +195,7 @@ const CreateListing = () => {
           <section className="space-y-4 border-t border-gray-200 pt-8">
             <h2 className="text-lg font-semibold">Bostadsbild</h2>
 
-            <label
-              htmlFor="image"
-              className="flex cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-gray-300 px-6 py-12 text-center transition hover:border-gray-500 hover:bg-gray-50"
-            >
-              <ImagePlus size={32} className="text-gray-400" />
-              <span className="text-sm font-medium">
-                Klicka för att välja en bild
-              </span>
-              <span className="text-xs text-gray-400">JPG, PNG eller WebP</span>
-            </label>
-
-            <input
-              id="image"
-              name="image"
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              className="sr-only"
-            />
-
-            {/* TODO: Visa förhandsvisning av vald bild */}
+            <ListingImageUploader images={images} onImagesChange={setImages} />
           </section>
 
           {errorMessage && (
